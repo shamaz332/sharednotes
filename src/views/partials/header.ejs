@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SharedNotes</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <a href="/">SharedNotes</a>
+    </div>
+    <div class="navbar-menu">
+      <% if (typeof user !== 'undefined' && user) { %>
+        <span class="navbar-user"><%= user.name %></span>
+        <form method="POST" action="/auth/logout" class="inline-form">
+          <button type="submit" class="btn btn-sm btn-outline">Logout</button>
+        </form>
+      <% } else { %>
+        <a href="/auth/login" class="btn btn-sm btn-outline">Login</a>
+        <a href="/auth/register" class="btn btn-sm btn-primary">Register</a>
+      <% } %>
+    </div>
+  </nav>
+
+  <main class="container">
