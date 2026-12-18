@@ -1,45 +1,94 @@
 <%- include('../partials/header') %>
-<div class="dashboard">
-  <div class="dashboard-header">
-    <h1>My Notes</h1>
-    <a href="/notes/new" class="btn btn-primary">New Note</a>
-  </div>
-
-  <form class="search-form" method="GET" action="/notes">
-    <input
-      type="text"
-      name="q"
-      placeholder="Search notes..."
-      value="<%= query %>"
-      class="search-input"
-    >
-    <button type="submit" class="btn btn-outline">Search</button>
-    <% if (query) { %>
-      <a href="/notes" class="btn btn-sm btn-outline">Clear</a>
-    <% } %>
-  </form>
-
-  <% if (notes.length === 0) { %>
-    <div class="empty-state">
-      <% if (query) { %>
-        <p>No notes match your search.</p>
-      <% } else { %>
-        <p>You don't have any notes yet.</p>
-        <a href="/notes/new" class="btn btn-primary">Create your first note</a>
-      <% } %>
-    </div>
-  <% } else { %>
-    <div class="notes-grid">
-      <% notes.forEach(function(note) { %>
-        <a href="/notes/<%= note.id %>" class="note-card">
-          <h3 class="note-title"><%= note.title %></h3>
-          <p class="note-preview"><%= note.content.substring(0, 150) %><%= note.content.length > 150 ? '...' : '' %></p>
-          <div class="note-meta">
-            <span>Updated: <%= new Date(note.updated_at).toLocaleDateString() %></span>
-          </div>
-        </a>
+<div class="dashboard-layout">
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <h3>Folders</h3>
+      <a href="/notes" class="sidebar-item <%= activeFolder === '' ? 'active' : '' %>">All Notes</a>
+      <a href="/notes?folder=unfiled" class="sidebar-item <%= activeFolder === 'unfiled' ? 'active' : '' %>">Unfiled</a>
+      <% folders.forEach(function(folder) { %>
+        <div class="sidebar-folder <%= activeFolder === String(folder.id) ? 'active' : '' %>">
+          <a href="/notes?folder=<%= folder.id %>" class="sidebar-item">
+            <%= folder.name %> <span class="folder-count">(<%= folder.note_count %>)</span>
+          </a>
+          <% if (activeFolder === String(folder.id)) { %>
+            <div class="folder-actions">
+              <button type="button" class="btn btn-xs btn-outline" onclick="showRenameFolder(<%= folder.id %>, '<%= folder.name.replace(/'/g, "\\'") %>')">Rename</button>
+              <form method="POST" action="/folders/<%= folder.id %>/delete" class="inline-form" onsubmit="return confirm('Delete this folder? Notes inside will become unfiled.')">
+                <button type="submit" class="btn btn-xs btn-danger">Delete</button>
+              </form>
+            </div>
+          <% } %>
+        </div>
       <% }); %>
     </div>
-  <% } %>
+
+    <div class="sidebar-section">
+      <form method="POST" action="/folders" class="folder-form">
+        <input type="text" name="name" placeholder="New folder name" required class="folder-input">
+        <button type="submit" class="btn btn-sm btn-primary">Add</button>
+      </form>
+    </div>
+
+    <div id="rename-folder-form" class="sidebar-section" style="display: none;">
+      <form method="POST" action="" class="folder-form">
+        <input type="text" name="name" required class="folder-input" id="rename-folder-input">
+        <button type="submit" class="btn btn-sm btn-primary">Save</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="hideRenameFolder()">Cancel</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="dashboard-main">
+    <div class="dashboard-header">
+      <h1>
+        <% if (activeFolder === 'unfiled') { %>
+          Unfiled Notes
+        <% } else if (activeFolder !== '') { %>
+          <% var currentFolder = folders.find(function(f) { return String(f.id) === activeFolder; }); %>
+          <%= currentFolder ? currentFolder.name : 'Notes' %>
+        <% } else { %>
+          All Notes
+        <% } %>
+      </h1>
+      <a href="/notes/new<%= activeFolder && activeFolder !== 'unfiled' ? '?folder=' + activeFolder : '' %>" class="btn btn-primary">New Note</a>
+    </div>
+
+    <form class="search-form" method="GET" action="/notes">
+      <input
+        type="text"
+        name="q"
+        placeholder="Search notes..."
+        value="<%= query %>"
+        class="search-input"
+      >
+      <button type="submit" class="btn btn-outline">Search</button>
+      <% if (query) { %>
+        <a href="/notes" class="btn btn-sm btn-outline">Clear</a>
+      <% } %>
+    </form>
+
+    <% if (notes.length === 0) { %>
+      <div class="empty-state">
+        <% if (query) { %>
+          <p>No notes match your search.</p>
+        <% } else { %>
+          <p>No notes here yet.</p>
+          <a href="/notes/new<%= activeFolder && activeFolder !== 'unfiled' ? '?folder=' + activeFolder : '' %>" class="btn btn-primary">Create a note</a>
+        <% } %>
+      </div>
+    <% } else { %>
+      <div class="notes-grid">
+        <% notes.forEach(function(note) { %>
+          <a href="/notes/<%= note.id %>" class="note-card">
+            <h3 class="note-title"><%= note.title %></h3>
+            <p class="note-preview"><%= note.content.substring(0, 150) %><%= note.content.length > 150 ? '...' : '' %></p>
+            <div class="note-meta">
+              <span>Updated: <%= new Date(note.updated_at).toLocaleDateString() %></span>
+            </div>
+          </a>
+        <% }); %>
+      </div>
+    <% } %>
+  </div>
 </div>
 <%- include('../partials/footer') %>

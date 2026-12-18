@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import { runMigrations } from './db/migrations';
 import authRoutes from './routes/auth';
 import notesRoutes from './routes/notes';
+import folderRoutes from './routes/folders';
 
 const app = express();
 
@@ -23,5 +24,6 @@ app.get('/', (_req, res) => {
 
 app.use('/auth', authRoutes);
 app.use('/notes', notesRoutes);
+app.use('/folders', folderRoutes);
 
 export default app;
