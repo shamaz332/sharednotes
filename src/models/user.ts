@@ -10,10 +10,12 @@ export interface User {
 }
 
 export function createUser(email: string, name: string, passwordHash: string): User {
+  const userCount = (db.prepare('SELECT COUNT(*) as count FROM users').get() as any).count;
+  const isAdmin = userCount === 0 ? 1 : 0;
   const stmt = db.prepare(
-    'INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)'
+    'INSERT INTO users (email, name, password_hash, is_admin) VALUES (?, ?, ?, ?)'
   );
-  const result = stmt.run(email, name, passwordHash);
+  const result = stmt.run(email, name, passwordHash, isAdmin);
   return getUserById(result.lastInsertRowid as number)!;
 }
 

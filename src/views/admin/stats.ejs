@@ -1,0 +1,51 @@
+<%- include('../partials/header') %>
+
+<div class="admin-page">
+  <div class="admin-header">
+    <h1>Platform Statistics</h1>
+    <a href="/notes" class="btn btn-sm btn-outline">Back to Notes</a>
+  </div>
+
+  <div class="admin-nav">
+    <a href="/admin" class="btn btn-sm btn-outline">Dashboard</a>
+    <a href="/admin/users" class="btn btn-sm btn-outline">Users</a>
+    <a href="/admin/stats" class="btn btn-sm btn-primary">Statistics</a>
+    <a href="/admin/notes" class="btn btn-sm btn-outline">All Notes</a>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-number"><%= stats.totalUsers %></div>
+      <div class="stat-label">Total Users</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number"><%= stats.totalNotes %></div>
+      <div class="stat-label">Total Notes</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number"><%= stats.totalFolders %></div>
+      <div class="stat-label">Total Folders</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number"><%= stats.totalSharedFolders %></div>
+      <div class="stat-label">Shared Folders</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number"><%= stats.totalMembers %></div>
+      <div class="stat-label">Folder Memberships</div>
+    </div>
+  </div>
+
+  <div class="stats-detail">
+    <h2>Summary</h2>
+    <p>
+      The platform has <strong><%= stats.totalUsers %></strong> registered users
+      who have created <strong><%= stats.totalNotes %></strong> notes across
+      <strong><%= stats.totalFolders %></strong> folders.
+      <strong><%= stats.totalSharedFolders %></strong> folders are shared with
+      a total of <strong><%= stats.totalMembers %></strong> memberships.
+    </p>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

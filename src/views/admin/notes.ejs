@@ -1,0 +1,51 @@
+<%- include('../partials/header') %>
+
+<div class="admin-page">
+  <div class="admin-header">
+    <h1>All Notes</h1>
+    <a href="/notes" class="btn btn-sm btn-outline">Back to Notes</a>
+  </div>
+
+  <div class="admin-nav">
+    <a href="/admin" class="btn btn-sm btn-outline">Dashboard</a>
+    <a href="/admin/users" class="btn btn-sm btn-outline">Users</a>
+    <a href="/admin/stats" class="btn btn-sm btn-outline">Statistics</a>
+    <a href="/admin/notes" class="btn btn-sm btn-primary">All Notes</a>
+  </div>
+
+  <% if (notes.length === 0) { %>
+    <div class="empty-state">
+      <p>No notes on the platform yet.</p>
+    </div>
+  <% } else { %>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Owner</th>
+            <th>Folder</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% notes.forEach(function(note) { %>
+            <tr>
+              <td><%= note.id %></td>
+              <td><%= note.title %></td>
+              <td>
+                <span class="note-owner-name"><%= note.user_name %></span>
+                <span class="note-owner-email"><%= note.user_email %></span>
+              </td>
+              <td><%= note.folder_name || '—' %></td>
+              <td><%= new Date(note.updated_at).toLocaleDateString() %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('../partials/footer') %>

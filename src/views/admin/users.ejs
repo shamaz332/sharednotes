@@ -1,0 +1,68 @@
+<%- include('../partials/header') %>
+
+<div class="admin-page">
+  <div class="admin-header">
+    <h1>User Management</h1>
+    <a href="/notes" class="btn btn-sm btn-outline">Back to Notes</a>
+  </div>
+
+  <div class="admin-nav">
+    <a href="/admin" class="btn btn-sm btn-outline">Dashboard</a>
+    <a href="/admin/users" class="btn btn-sm btn-primary">Users</a>
+    <a href="/admin/stats" class="btn btn-sm btn-outline">Statistics</a>
+    <a href="/admin/notes" class="btn btn-sm btn-outline">All Notes</a>
+  </div>
+
+  <% if (success) { %>
+    <div class="alert alert-success"><%= success %></div>
+  <% } %>
+
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Admin</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% users.forEach(function(u) { %>
+          <tr>
+            <td><%= u.id %></td>
+            <td><%= u.name %></td>
+            <td><%= u.email %></td>
+            <td>
+              <% if (u.is_admin) { %>
+                <span class="badge badge-admin">Admin</span>
+              <% } else { %>
+                <span class="badge badge-user">User</span>
+              <% } %>
+            </td>
+            <td><%= new Date(u.created_at).toLocaleDateString() %></td>
+            <td class="table-actions">
+              <% if (u.id !== user.id) { %>
+                <form method="POST" action="/admin/users/<%= u.id %>/toggle-admin" class="inline-form">
+                  <button type="submit" class="btn btn-xs btn-outline">
+                    <%= u.is_admin ? 'Remove Admin' : 'Make Admin' %>
+                  </button>
+                </form>
+                <form method="POST" action="/admin/users/<%= u.id %>/delete" class="inline-form"
+                      onsubmit="return confirm('Delete user <%= u.name %>? This removes all their notes, folders, and memberships.')">
+                  <button type="submit" class="btn btn-xs btn-danger">Delete</button>
+                </form>
+              <% } else { %>
+                <span class="text-muted">(you)</span>
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

@@ -5,6 +5,7 @@ import { runMigrations } from './db/migrations';
 import authRoutes from './routes/auth';
 import notesRoutes from './routes/notes';
 import folderRoutes from './routes/folders';
+import adminRoutes from './routes/admin';
 
 const app = express();
 
@@ -25,5 +26,6 @@ app.get('/', (_req, res) => {
 app.use('/auth', authRoutes);
 app.use('/notes', notesRoutes);
 app.use('/folders', folderRoutes);
+app.use('/admin', adminRoutes);
 
 export default app;
