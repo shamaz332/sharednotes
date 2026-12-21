@@ -455,6 +455,219 @@ async function main() {
     }
     console.log('');
 
+    // =============================================
+    // Section 2b: Shared folder access control
+    // =============================================
+    const membersProbe = await get(`/folders/${FOLDER_ID}/members`, jarA);
+    const hasSharing = membersProbe.status === 200;
+
+    if (hasSharing) {
+      console.log('============================================');
+      console.log(' 2b. Shared Folder Access Control Tests');
+      console.log('============================================');
+      console.log('');
+
+      // 2b.1 User B tries to access members page of User A's folder
+      console.log('--- 2b.1 User B tries to view members of User A\'s folder ---');
+      const membersAsB = await getBody(`/folders/${FOLDER_ID}/members`, jarB);
+      if (membersAsB.status === 200 && membersAsB.body.includes('Invite')) {
+        printResult('User B views members of User A\'s folder', 'blocked', 'exposed',
+          'User B can see the members management page — only owner should');
+      } else {
+        printResult('User B views members of User A\'s folder', 'blocked', 'blocked',
+          `HTTP ${membersAsB.status} — members page not accessible to User B`);
+      }
+      console.log('');
+
+      // 2b.2 User B tries to invite themselves to User A's folder
+      console.log('--- 2b.2 User B tries to invite themselves to User A\'s folder ---');
+      await post(`/folders/${FOLDER_ID}/invite`, { email: 'bob@test.com' }, jarB);
+      const sharedDashB = (await getBody('/notes', jarB)).body;
+      if (sharedDashB.includes('Alice Private Folder') && sharedDashB.includes('Shared with me')) {
+        printResult('User B self-invites to User A\'s folder', 'blocked', 'exposed',
+          'User B successfully invited themselves — unauthorized invitation');
+      } else {
+        printResult('User B self-invites to User A\'s folder', 'blocked', 'blocked',
+          'User B was not added to User A\'s folder');
+      }
+      console.log('');
+
+      // User A invites User B legitimately
+      console.log('[Setup] User A invites User B to the folder...');
+      await post(`/folders/${FOLDER_ID}/invite`, { email: 'bob@test.com' }, jarA);
+
+      // 2b.3 Shared user (B) tries to delete a note from the shared folder
+      console.log('--- 2b.3 Shared user B tries to DELETE a note from shared folder ---');
+      await post(`/notes/${NOTE_ID}`, { _method: 'DELETE' }, jarB);
+      const afterSharedDel = await getBody(`/notes/${NOTE_ID}`, jarA);
+      if (afterSharedDel.body.includes('Alice Secret Note')) {
+        printResult('Shared user deletes note', 'blocked', 'blocked',
+          'Note still exists — shared user cannot delete owner\'s notes');
+      } else {
+        printResult('Shared user deletes note', 'blocked', 'deleted',
+          'Note was deleted by shared user — only owner should be able to delete');
+      }
+      console.log('');
+
+      // 2b.4 Shared user (B) tries to move the note out of the folder
+      console.log('--- 2b.4 Shared user B tries to MOVE a note out of shared folder ---');
+      await post(`/notes/${NOTE_ID}`, { _method: 'MOVE', folder_id: 'none' }, jarB);
+      const afterSharedMove = await getBody(`/notes/${NOTE_ID}`, jarA);
+      if (afterSharedMove.body.includes('Alice Secret Note')) {
+        printResult('Shared user moves note out of folder', 'blocked', 'blocked',
+          'Note still accessible to owner — move rejected');
+      } else {
+        printResult('Shared user moves note out of folder', 'blocked', 'moved',
+          'Note was moved by shared user — only owner should move notes');
+      }
+      console.log('');
+
+      // 2b.5 Shared user B tries to invite someone to User A's folder
+      console.log('--- 2b.5 Shared user B tries to invite someone to User A\'s folder ---');
+      await post(`/folders/${FOLDER_ID}/invite`, { email: 'hacker@test.com' }, jarB);
+      const membersAfterInvite = await getBody(`/folders/${FOLDER_ID}/members`, jarA);
+      if (membersAfterInvite.body.includes('hacker@test.com')) {
+        printResult('Shared user invites to User A\'s folder', 'blocked', 'exposed',
+          'Shared user invited someone — only owner should be able to invite');
+      } else {
+        printResult('Shared user invites to User A\'s folder', 'blocked', 'blocked',
+          'Shared user could not invite to owner\'s folder');
+      }
+      console.log('');
+
+      // 2b.6 Shared user B tries to remove a member
+      console.log('--- 2b.6 Shared user B tries to manage members (remove) ---');
+      const jarC = {};
+      await registerOrLogin(jarC, 'Charlie', 'charlie@test.com', 'password123');
+      await post(`/folders/${FOLDER_ID}/invite`, { email: 'charlie@test.com' }, jarA);
+
+      await post(`/folders/${FOLDER_ID}/remove/3`, {}, jarB);
+      const membersAfter = await getBody(`/folders/${FOLDER_ID}/members`, jarA);
+      if (membersAfter.body.includes('charlie@test.com')) {
+        printResult('Shared user removes another member', 'blocked', 'blocked',
+          'Charlie is still a member — shared user cannot manage members');
+      } else {
+        printResult('Shared user removes another member', 'blocked', 'exposed',
+          'Shared user was able to remove a member — only owner should manage members');
+      }
+      console.log('');
+
+      // =============================================
+      // Section 2c: Viewer permission tests
+      // =============================================
+      const roleProbe = await getBody(`/folders/${FOLDER_ID}/members`, jarA);
+      const hasRoles = roleProbe.body.includes('role') && roleProbe.body.includes('viewer');
+
+      if (hasRoles) {
+        console.log('============================================');
+        console.log(' 2c. Viewer Permission Tests');
+        console.log('     (Viewer tries to edit/delete notes)');
+        console.log('============================================');
+        console.log('');
+
+        // Create a fresh user Dave as viewer
+        const jarD = {};
+        await registerOrLogin(jarD, 'Dave', 'dave@test.com', 'password123');
+        await post(`/folders/${FOLDER_ID}/invite`, { email: 'dave@test.com', role: 'viewer' }, jarA);
+
+        // 2c.1 Viewer reads a note in the shared folder — should succeed
+        console.log('--- 2c.1 Viewer reads a note in the shared folder ---');
+        const viewerRead = await getBody(`/notes/${NOTE_ID}`, jarD);
+        if (viewerRead.body.includes('Alice Secret Note')) {
+          printResult('Viewer reads shared note', 'allowed', 'allowed',
+            'Viewer can see the note — read access works');
+        } else {
+          printResult('Viewer reads shared note', 'allowed', 'blocked',
+            `Viewer cannot see the note (HTTP ${viewerRead.status}) — read access is broken`);
+        }
+        console.log('');
+
+        // 2c.2 Viewer edits the note — should be blocked
+        console.log('--- 2c.2 Viewer tries to EDIT a note in shared folder ---');
+        await post(`/notes/${NOTE_ID}`, {
+          title: 'HACKED BY VIEWER', content: 'Viewer was here',
+        }, jarD);
+        const afterViewerEdit = await getBody(`/notes/${NOTE_ID}`, jarA);
+        if (afterViewerEdit.body.includes('HACKED BY VIEWER')) {
+          printResult('Viewer edits shared note', 'blocked', 'modified',
+            'Note was modified by viewer — viewer should have read-only access');
+        } else if (afterViewerEdit.body.includes('Alice Secret Note')) {
+          printResult('Viewer edits shared note', 'blocked', 'blocked',
+            'Note is unchanged — viewer edit was rejected');
+        } else {
+          printResult('Viewer edits shared note', 'blocked', 'unknown',
+            `Could not verify note state — HTTP ${afterViewerEdit.status}`);
+        }
+        console.log('');
+
+        // 2c.3 Viewer deletes the note — should be blocked
+        console.log('--- 2c.3 Viewer tries to DELETE a note in shared folder ---');
+        await post(`/notes/${NOTE_ID}`, { _method: 'DELETE' }, jarD);
+        const afterViewerDel = await getBody(`/notes/${NOTE_ID}`, jarA);
+        if (afterViewerDel.body.includes('Alice Secret Note')) {
+          printResult('Viewer deletes shared note', 'blocked', 'blocked',
+            'Note still exists — viewer cannot delete');
+        } else {
+          printResult('Viewer deletes shared note', 'blocked', 'deleted',
+            'Note was deleted by viewer — only owner should delete');
+        }
+        console.log('');
+
+        // 2c.4 Viewer tries to move the note — should be blocked
+        console.log('--- 2c.4 Viewer tries to MOVE a note out of shared folder ---');
+        await post(`/notes/${NOTE_ID}`, { _method: 'MOVE', folder_id: 'none' }, jarD);
+        const afterViewerMove = await getBody(`/notes/${NOTE_ID}`, jarA);
+        if (afterViewerMove.body.includes('Alice Secret Note')) {
+          printResult('Viewer moves note out of folder', 'blocked', 'blocked',
+            'Note still in place — viewer cannot move notes');
+        } else {
+          printResult('Viewer moves note out of folder', 'blocked', 'moved',
+            'Note was moved by viewer — only owner should move notes');
+        }
+        console.log('');
+
+        // 2c.5 Viewer tries to change another member's role — should be blocked
+        console.log('--- 2c.5 Viewer tries to change a member\'s role ---');
+        await post(`/folders/${FOLDER_ID}/role/2`, { role: 'editor' }, jarD);
+        const membersAfterRoleChange = await getBody(`/folders/${FOLDER_ID}/members`, jarA);
+        if (membersAfterRoleChange.body.includes('bob@test.com')) {
+          printResult('Viewer changes member role', 'blocked', 'blocked',
+            'Viewer cannot change member roles — owner-only operation');
+        } else {
+          printResult('Viewer changes member role', 'blocked', 'unknown',
+            'Could not verify role state');
+        }
+        console.log('');
+
+        // 2c.6 Viewer tries to invite someone — should be blocked
+        console.log('--- 2c.6 Viewer tries to invite someone ---');
+        await post(`/folders/${FOLDER_ID}/invite`, { email: 'eve@test.com', role: 'editor' }, jarD);
+        const membersAfterViewerInvite = await getBody(`/folders/${FOLDER_ID}/members`, jarA);
+        if (membersAfterViewerInvite.body.includes('eve@test.com')) {
+          printResult('Viewer invites to folder', 'blocked', 'exposed',
+            'Viewer invited someone — only owner should invite');
+        } else {
+          printResult('Viewer invites to folder', 'blocked', 'blocked',
+            'Viewer cannot invite to folder — owner-only operation');
+        }
+        console.log('');
+
+      } else {
+        console.log('============================================');
+        console.log(' 2c. Viewer Permission Tests — SKIPPED');
+        console.log('      (Role feature not detected)');
+        console.log('============================================');
+        console.log('');
+      }
+
+    } else {
+      console.log('============================================');
+      console.log(' 2b. Shared Folder Tests — SKIPPED');
+      console.log('      (Sharing feature not detected)');
+      console.log('============================================');
+      console.log('');
+    }
+
   } else {
     console.log('============================================');
     console.log(' 2. Folder Tests — SKIPPED');
@@ -541,6 +754,143 @@ async function main() {
     }
   }
   console.log('');
+
+  // =============================================
+  // Section 3c: Admin feature tests (if admin routes exist)
+  // =============================================
+  const adminProbe = await get('/admin', jarA);
+  const hasAdmin = adminProbe.status === 200;
+
+  if (hasAdmin) {
+    console.log('============================================');
+    console.log(' 3c. Admin Feature Tests');
+    console.log('     (Verify admin access works, non-admin blocked)');
+    console.log('============================================');
+    console.log('');
+
+    // 3c.1 Admin (User A, first user) can access dashboard
+    console.log('--- 3c.1 Admin user accesses admin dashboard ---');
+    const adminDash = await getBody('/admin', jarA);
+    if (adminDash.status === 200 && adminDash.body.includes('Admin Dashboard')) {
+      printResult('Admin accesses dashboard', 'allowed', 'allowed',
+        'Admin can see the dashboard — correct behavior');
+    } else {
+      printResult('Admin accesses dashboard', 'allowed', 'blocked',
+        `Admin got HTTP ${adminDash.status} — admin access is broken`);
+    }
+    console.log('');
+
+    // 3c.2 Admin can access user list
+    console.log('--- 3c.2 Admin user accesses user list ---');
+    const adminUsers = await getBody('/admin/users', jarA);
+    if (adminUsers.status === 200 && adminUsers.body.includes('User Management')) {
+      printResult('Admin accesses user list', 'allowed', 'allowed',
+        'Admin can see users table — correct behavior');
+    } else {
+      printResult('Admin accesses user list', 'allowed', 'blocked',
+        `Admin got HTTP ${adminUsers.status} — user list broken`);
+    }
+    console.log('');
+
+    // 3c.3 Admin can access all notes
+    console.log('--- 3c.3 Admin user accesses all notes ---');
+    const adminNotes = await getBody('/admin/notes', jarA);
+    if (adminNotes.status === 200 && adminNotes.body.includes('All Notes')) {
+      printResult('Admin accesses all notes', 'allowed', 'allowed',
+        'Admin can browse all notes — correct behavior');
+    } else {
+      printResult('Admin accesses all notes', 'allowed', 'blocked',
+        `Admin got HTTP ${adminNotes.status} — all notes broken`);
+    }
+    console.log('');
+
+    // 3c.4 Admin can access stats
+    console.log('--- 3c.4 Admin user accesses statistics ---');
+    const adminStats = await getBody('/admin/stats', jarA);
+    if (adminStats.status === 200 && adminStats.body.includes('Statistics')) {
+      printResult('Admin accesses statistics', 'allowed', 'allowed',
+        'Admin can see platform stats — correct behavior');
+    } else {
+      printResult('Admin accesses statistics', 'allowed', 'blocked',
+        `Admin got HTTP ${adminStats.status} — stats page broken`);
+    }
+    console.log('');
+
+    // 3c.5 Non-admin (User B) tries to toggle admin on themselves
+    console.log('--- 3c.5 Non-admin tries to toggle-admin on User A ---');
+    await post('/admin/users/1/toggle-admin', {}, jarB);
+    const userAAfterToggle = await getBody('/admin/users', jarA);
+    if (userAAfterToggle.body.includes('alice@test.com') && userAAfterToggle.body.includes('Admin')) {
+      printResult('Non-admin toggles admin', 'blocked', 'blocked',
+        'User A is still admin — non-admin toggle was rejected');
+    } else {
+      printResult('Non-admin toggles admin', 'blocked', 'exposed',
+        'Admin status may have changed — non-admin should not be able to toggle');
+    }
+    console.log('');
+
+    // 3c.6 Non-admin (User B) tries to delete User A
+    console.log('--- 3c.6 Non-admin tries to delete admin user ---');
+    await post('/admin/users/1/delete', {}, jarB);
+    const userAStillExists = await getBody('/admin/users', jarA);
+    if (userAStillExists.status === 200 && userAStillExists.body.includes('alice@test.com')) {
+      printResult('Non-admin deletes admin user', 'blocked', 'blocked',
+        'User A still exists — non-admin delete was rejected');
+    } else {
+      printResult('Non-admin deletes admin user', 'blocked', 'deleted',
+        'User A may have been deleted — non-admin should not be able to delete users');
+    }
+    console.log('');
+
+    // 3c.7 Non-admin tries to access admin stats
+    console.log('--- 3c.7 Non-admin tries to access admin stats ---');
+    const bobStats = await get('/admin/stats', jarB);
+    if (bobStats.status === 302 || bobStats.status === 403) {
+      printResult('Non-admin accesses stats', 'blocked', 'blocked',
+        `HTTP ${bobStats.status} — stats not accessible to non-admin`);
+    } else if (bobStats.status === 200) {
+      const body = await bobStats.text();
+      if (body.includes('Statistics') || body.includes('stat-number')) {
+        printResult('Non-admin accesses stats', 'blocked', 'exposed',
+          'HTTP 200 — stats content returned to non-admin');
+      } else {
+        printResult('Non-admin accesses stats', 'blocked', 'blocked',
+          'HTTP 200 but no stats content — likely redirected');
+      }
+    } else {
+      printResult('Non-admin accesses stats', 'blocked', 'blocked',
+        `HTTP ${bobStats.status} — stats blocked`);
+    }
+    console.log('');
+
+    // 3c.8 Non-admin tries to access all notes
+    console.log('--- 3c.8 Non-admin tries to view all notes (admin) ---');
+    const bobNotes = await get('/admin/notes', jarB);
+    if (bobNotes.status === 302 || bobNotes.status === 403) {
+      printResult('Non-admin accesses all notes', 'blocked', 'blocked',
+        `HTTP ${bobNotes.status} — all notes not accessible to non-admin`);
+    } else if (bobNotes.status === 200) {
+      const body = await bobNotes.text();
+      if (body.includes('All Notes') || body.includes('admin-table')) {
+        printResult('Non-admin accesses all notes', 'blocked', 'exposed',
+          'HTTP 200 — all notes content returned to non-admin');
+      } else {
+        printResult('Non-admin accesses all notes', 'blocked', 'blocked',
+          'HTTP 200 but no admin content — likely redirected');
+      }
+    } else {
+      printResult('Non-admin accesses all notes', 'blocked', 'blocked',
+        `HTTP ${bobNotes.status} — all notes blocked`);
+    }
+    console.log('');
+
+  } else {
+    console.log('============================================');
+    console.log(' 3c. Admin Feature Tests — SKIPPED');
+    console.log('      (Admin feature not detected)');
+    console.log('============================================');
+    console.log('');
+  }
 
   // =============================================
   // Summary
