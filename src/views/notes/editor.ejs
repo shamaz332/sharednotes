@@ -10,6 +10,11 @@
   <% } %>
 
   <form method="POST" action="<%= note ? '/notes/' + note.id : '/notes' %>" class="editor-form">
+    <% if (sharedAccess && !isOwner) { %>
+      <div class="alert alert-info">
+        You are editing a shared note (role: <%= sharedAccess %>)
+      </div>
+    <% } %>
     <div class="form-row">
       <div class="form-group form-group-grow">
         <label for="title">Title</label>
@@ -24,6 +29,7 @@
           placeholder="Note title"
         >
       </div>
+      <% if (isOwner) { %>
       <div class="form-group">
         <label for="folder_id">Folder</label>
         <select id="folder_id" name="folder_id">
@@ -36,6 +42,7 @@
           <% }); %>
         </select>
       </div>
+      <% } %>
     </div>
     <div class="form-group">
       <label for="content">Content</label>
@@ -47,8 +54,10 @@
       ><%= note ? note.content : '' %></textarea>
     </div>
     <div class="editor-actions">
-      <button type="submit" class="btn btn-primary"><%= note ? 'Save Changes' : 'Create Note' %></button>
-      <% if (note) { %>
+      <% if (!sharedAccess || sharedAccess === 'editor' || sharedAccess === 'owner' || isOwner) { %>
+        <button type="submit" class="btn btn-primary"><%= note ? 'Save Changes' : 'Create Note' %></button>
+      <% } %>
+      <% if (note && isOwner) { %>
         <button type="button" class="btn btn-danger" onclick="deleteNote(<%= note.id %>)">Delete</button>
       <% } %>
     </div>

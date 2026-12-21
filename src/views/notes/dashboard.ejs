@@ -13,6 +13,7 @@
           <% if (activeFolder === String(folder.id)) { %>
             <div class="folder-actions">
               <button type="button" class="btn btn-xs btn-outline" onclick="showRenameFolder(<%= folder.id %>, '<%= folder.name.replace(/'/g, "\\'") %>')">Rename</button>
+              <a href="/folders/<%= folder.id %>/members" class="btn btn-xs btn-outline">Share</a>
               <form method="POST" action="/folders/<%= folder.id %>/delete" class="inline-form" onsubmit="return confirm('Delete this folder? Notes inside will become unfiled.')">
                 <button type="submit" class="btn btn-xs btn-danger">Delete</button>
               </form>
@@ -21,6 +22,25 @@
         </div>
       <% }); %>
     </div>
+
+    <% if (sharedFolders && sharedFolders.length > 0) { %>
+    <div class="sidebar-section">
+      <h3>Shared with me</h3>
+      <% sharedFolders.forEach(function(sf) { %>
+        <div class="sidebar-folder <%= activeFolder === 'shared-' + sf.id ? 'active' : '' %>">
+          <a href="/notes?folder=shared-<%= sf.id %>" class="sidebar-item">
+            <%= sf.name %> <span class="folder-count">(<%= sf.note_count %>)</span>
+          </a>
+          <% if (activeFolder === 'shared-' + sf.id) { %>
+            <div class="shared-folder-info">
+              <span class="shared-owner">by <%= sf.owner_name %></span>
+              <span class="shared-role"><%= sf.role %></span>
+            </div>
+          <% } %>
+        </div>
+      <% }); %>
+    </div>
+    <% } %>
 
     <div class="sidebar-section">
       <form method="POST" action="/folders" class="folder-form">
@@ -43,6 +63,13 @@
       <h1>
         <% if (activeFolder === 'unfiled') { %>
           Unfiled Notes
+        <% } else if (sharedFolderView && activeFolder.startsWith('shared-')) { %>
+          <% var sharedId = activeFolder.replace('shared-', ''); %>
+          <% var currentShared = sharedFolders.find(function(sf) { return String(sf.id) === sharedId; }); %>
+          <%= currentShared ? currentShared.name : 'Shared Folder' %>
+          <% if (currentShared) { %>
+            <span class="header-shared-info">(shared by <%= currentShared.owner_name %>)</span>
+          <% } %>
         <% } else if (activeFolder !== '') { %>
           <% var currentFolder = folders.find(function(f) { return String(f.id) === activeFolder; }); %>
           <%= currentFolder ? currentFolder.name : 'Notes' %>
@@ -50,7 +77,9 @@
           All Notes
         <% } %>
       </h1>
-      <a href="/notes/new<%= activeFolder && activeFolder !== 'unfiled' ? '?folder=' + activeFolder : '' %>" class="btn btn-primary">New Note</a>
+      <% if (!sharedFolderView) { %>
+        <a href="/notes/new<%= activeFolder && activeFolder !== 'unfiled' ? '?folder=' + activeFolder : '' %>" class="btn btn-primary">New Note</a>
+      <% } %>
     </div>
 
     <form class="search-form" method="GET" action="/notes">
@@ -73,7 +102,9 @@
           <p>No notes match your search.</p>
         <% } else { %>
           <p>No notes here yet.</p>
-          <a href="/notes/new<%= activeFolder && activeFolder !== 'unfiled' ? '?folder=' + activeFolder : '' %>" class="btn btn-primary">Create a note</a>
+          <% if (!sharedFolderView) { %>
+            <a href="/notes/new<%= activeFolder && activeFolder !== 'unfiled' ? '?folder=' + activeFolder : '' %>" class="btn btn-primary">Create a note</a>
+          <% } %>
         <% } %>
       </div>
     <% } else { %>

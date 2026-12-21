@@ -31,6 +31,17 @@ export function runMigrations(): void {
 
     CREATE INDEX IF NOT EXISTS idx_folders_user_id ON folders(user_id);
 
+    CREATE TABLE IF NOT EXISTS folder_members (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT NOT NULL DEFAULT 'editor',
+      invited_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(folder_id, user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_folder_members_folder ON folder_members(folder_id);
+    CREATE INDEX IF NOT EXISTS idx_folder_members_user ON folder_members(user_id);
 `);
 
   const columns = db.pragma('table_info(notes)') as Array<{ name: string }>;
