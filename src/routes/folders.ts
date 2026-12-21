@@ -11,6 +11,7 @@ import {
   addMember,
   removeMember,
   getFolderMembers,
+  updateMemberRole,
 } from '../models/folder_member';
 import { getUserByEmail } from '../models/user';
 
@@ -24,6 +25,7 @@ const folderSchema = z.object({
 
 const inviteSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
+  role: z.enum(['editor', 'viewer']).default('editor'),
 });
 
 router.post('/', (req: Request, res: Response) => {
@@ -117,7 +119,7 @@ router.post('/:id/invite', (req: Request, res: Response) => {
       return;
     }
 
-    const result = addMember(id, invitee.id, 'editor');
+    const result = addMember(id, invitee.id, data.role);
     if (!result) {
       res.redirect(`/folders/${id}/members?error=` + encodeURIComponent('This user is already a member of this folder'));
       return;
@@ -131,6 +133,26 @@ router.post('/:id/invite', (req: Request, res: Response) => {
     }
     res.redirect(`/folders/${id}/members?error=` + encodeURIComponent('Failed to invite user'));
   }
+});
+
+router.post('/:id/role/:userId', (req: Request, res: Response) => {
+  const id = parseInt(String(req.params.id), 10);
+  const userId = parseInt(String(req.params.userId), 10);
+  const folder = getFolderById(id);
+
+  if (!folder || folder.user_id !== req.user!.id) {
+    res.status(404).redirect('/notes');
+    return;
+  }
+
+  const role = req.body.role;
+  if (role !== 'editor' && role !== 'viewer') {
+    res.redirect(`/folders/${id}/members?error=` + encodeURIComponent('Invalid role'));
+    return;
+  }
+
+  updateMemberRole(id, userId, role);
+  res.redirect(`/folders/${id}/members?success=` + encodeURIComponent('Role updated'));
 });
 
 router.post('/:id/remove/:userId', (req: Request, res: Response) => {

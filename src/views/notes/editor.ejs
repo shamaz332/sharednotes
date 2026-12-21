@@ -12,7 +12,11 @@
   <form method="POST" action="<%= note ? '/notes/' + note.id : '/notes' %>" class="editor-form">
     <% if (sharedAccess && !isOwner) { %>
       <div class="alert alert-info">
-        You are editing a shared note (role: <%= sharedAccess %>)
+        <% if (sharedAccess === 'viewer') { %>
+          You are viewing a shared note (read-only)
+        <% } else { %>
+          You are editing a shared note (role: <%= sharedAccess %>)
+        <% } %>
       </div>
     <% } %>
     <div class="form-row">
@@ -27,6 +31,7 @@
           autofocus
           maxlength="200"
           placeholder="Note title"
+          <% if (sharedAccess === 'viewer' && !isOwner) { %>readonly<% } %>
         >
       </div>
       <% if (isOwner) { %>
@@ -51,6 +56,7 @@
         name="content"
         rows="15"
         placeholder="Write your note here..."
+        <% if (sharedAccess === 'viewer' && !isOwner) { %>readonly<% } %>
       ><%= note ? note.content : '' %></textarea>
     </div>
     <div class="editor-actions">

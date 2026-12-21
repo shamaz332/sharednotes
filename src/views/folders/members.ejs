@@ -19,6 +19,10 @@
         <div class="form-group-grow">
           <input type="email" name="email" placeholder="Enter email address" required class="invite-input">
         </div>
+        <select name="role" class="role-select">
+          <option value="editor">Editor</option>
+          <option value="viewer">Viewer</option>
+        </select>
         <button type="submit" class="btn btn-primary">Invite</button>
       </form>
     </div>
@@ -45,7 +49,12 @@
               <span class="member-email"><%= member.user_email %></span>
             </div>
             <div class="member-actions">
-              <span class="member-role role-<%= member.role %>"><%= member.role %></span>
+              <form method="POST" action="/folders/<%= folder.id %>/role/<%= member.user_id %>" class="inline-form role-change-form">
+                <select name="role" class="role-select role-select-sm" onchange="this.form.submit()">
+                  <option value="editor" <%= member.role === 'editor' ? 'selected' : '' %>>Editor</option>
+                  <option value="viewer" <%= member.role === 'viewer' ? 'selected' : '' %>>Viewer</option>
+                </select>
+              </form>
               <form method="POST" action="/folders/<%= folder.id %>/remove/<%= member.user_id %>" class="inline-form" onsubmit="return confirm('Remove this member from the folder?')">
                 <button type="submit" class="btn btn-xs btn-danger">Remove</button>
               </form>

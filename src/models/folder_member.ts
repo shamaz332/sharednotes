@@ -58,6 +58,10 @@ export function getSharedFolders(userId: number): SharedFolder[] {
   `).all(userId) as SharedFolder[];
 }
 
+export function updateMemberRole(folderId: number, userId: number, role: string): void {
+  db.prepare('UPDATE folder_members SET role = ? WHERE folder_id = ? AND user_id = ?').run(role, folderId, userId);
+}
+
 export function canAccessFolder(folderId: number, userId: number): string | null {
   const folder = db.prepare('SELECT user_id FROM folders WHERE id = ?').get(folderId) as { user_id: number } | undefined;
   if (!folder) return null;
